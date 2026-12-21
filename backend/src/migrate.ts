@@ -1,8 +1,9 @@
-import "dotenv/config";
+import { loadEnvironment } from "./platform/environment";
 import { mongoAdapters } from "./platform/mongo";
 import { migrateLegacy } from "./platform/migration";
 
 async function main() {
+  loadEnvironment();
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== "--apply")) {
     throw new Error(

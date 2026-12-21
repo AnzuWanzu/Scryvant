@@ -10,20 +10,29 @@ npm ci --prefix frontend
 
 Start MongoDB on localhost port 27017 and an SMTP catcher on port 1025. Copy `backend/.env.example` to `backend/.env`, supply a random session secret, and keep that file private. The example uses frontend port 5174 so it does not collide with the other local project on 5173.
 
-Run the API from its directory so dotenv reads the intended file:
+Start the API and website together from the project root:
+
+```sh
+npm run dev
+```
+
+Open http://localhost:5174. The combined command runs the API from its intended
+directory so dotenv reads `backend/.env`, and stopping it shuts down both services.
+
+To run the services separately instead, start the API in one terminal:
 
 ```sh
 cd backend
 npm run dev
 ```
 
-In another terminal:
+Then start the website in another terminal:
 
 ```sh
 npm run dev --prefix frontend -- --port 5174 --strictPort
 ```
 
-Open http://localhost:5174. Vite forwards `/api` to port 5000, keeping browser requests on one origin. Registration sends a code to your configured SMTP catcher. The guest preview is interactive but temporary; account sheets persist in MongoDB. Gemini requires both `GEMINI_API_KEY` and `GEMINI_MODEL`; manual play remains available without them.
+Vite forwards `/api` to port 5000, keeping browser requests on one origin. Registration sends a code to your configured SMTP catcher. The guest preview is interactive but temporary; account sheets persist in MongoDB. Gemini requires both `GEMINI_API_KEY` and `GEMINI_MODEL`; manual play remains available without them.
 
 For the packaged stack, set a random secret and start the optional app profile:
 

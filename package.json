@@ -5,6 +5,7 @@
     "@gltf-transform/core": "^4.5.0",
     "@gltf-transform/functions": "^4.5.0",
     "@types/jest": "^30.0.0",
+    "concurrently": "^10.0.6",
     "husky": "^9.1.7",
     "jest": "^30.4.2",
     "lint-staged": "^17.0.4",
@@ -12,6 +13,7 @@
     "ts-jest": "^29.4.10"
   },
   "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names API,WEB \"npm run dev --prefix backend\" \"npm run dev --prefix frontend -- --port 5174 --strictPort\"",
     "prepare": "husky",
     "test:backend": "npm run test --prefix backend",
     "check:boundaries": "node scripts/check-boundaries.cjs",
