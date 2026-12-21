@@ -1,7 +1,8 @@
-import "dotenv/config";
 import { readConfig } from "./platform/config";
 import { compose } from "./platform/composition";
+import { loadEnvironment } from "./platform/environment";
 async function main() {
+  loadEnvironment();
   const config = readConfig(process.env);
   const runtime = await compose(config);
   const server = runtime.app.listen(config.PORT, () =>

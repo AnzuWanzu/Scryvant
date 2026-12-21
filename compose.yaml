@@ -1,6 +1,6 @@
 services:
   mongo:
-    image: mongo:8
+    image: mongo:7.0
     ports:
       - "127.0.0.1:${MONGO_PORT:-27018}:27017"
     volumes:
