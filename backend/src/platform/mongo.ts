@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import os from "os";
 import type {
   Account,
   IdentityRepository,
@@ -7,7 +8,11 @@ import type {
 import type { Character, LegacyCharacter } from "../contracts";
 import type { CharacterRepository } from "../modules/characters/application/service";
 export async function mongoAdapters(uri: string) {
-  const connection = await mongoose.createConnection(uri).asPromise();
+  // The driver otherwise loads `os` with a dynamic import, which Jest's
+  // CommonJS sandbox rejects, leaving the handshake without client metadata.
+  const connection = await mongoose
+    .createConnection(uri, { runtimeAdapters: { os } })
+    .asPromise();
   const db = connection.db!;
   type UserDocument = Omit<Account, "id"> & { _id: string };
   const users = db.collection<UserDocument>("users");
