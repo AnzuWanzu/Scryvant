@@ -1,4 +1,8 @@
-import type { Ability, RulesCatalog } from "../../../contracts";
+import type {
+  Ability,
+  AdvancementTraining,
+  RulesCatalog,
+} from "../../../contracts";
 import srd from "./srd.json";
 import progressionData from "./progression.json";
 export const feats = progressionData.feats;
@@ -50,6 +54,8 @@ export type ClassRule = {
   armor: string[];
   fightingStyles?: string[];
   initialExpertise?: number;
+  /** Expertise and Fighting Style choices granted after level 1. */
+  advancementTraining?: AdvancementTraining[];
 };
 export const classes: ClassRule[] = [
   {
@@ -88,6 +94,10 @@ export const classes: ClassRule[] = [
     skills: Object.keys(skillAbilities),
     skillCount: 3,
     armor: ["light"],
+    advancementTraining: [
+      { level: 2, expertise: 2 },
+      { level: 9, expertise: 2 },
+    ],
   },
   {
     id: "cleric",
@@ -158,6 +168,7 @@ export const classes: ClassRule[] = [
       "great-weapon-fighting",
       "two-weapon-fighting",
     ],
+    advancementTraining: [{ level: 7, fightingStyle: true }],
   },
   {
     id: "monk",
@@ -202,6 +213,7 @@ export const classes: ClassRule[] = [
     ],
     skillCount: 2,
     armor: ["light", "medium", "heavy", "shield"],
+    advancementTraining: [{ level: 2, fightingStyle: true }],
   },
   {
     id: "ranger",
@@ -226,6 +238,10 @@ export const classes: ClassRule[] = [
     ],
     skillCount: 3,
     armor: ["light", "medium", "shield"],
+    advancementTraining: [
+      { level: 2, expertise: 1, fightingStyle: true },
+      { level: 9, expertise: 2 },
+    ],
   },
   {
     id: "rogue",
@@ -253,6 +269,7 @@ export const classes: ClassRule[] = [
     skillCount: 4,
     armor: ["light"],
     initialExpertise: 2,
+    advancementTraining: [{ level: 6, expertise: 2 }],
   },
   {
     id: "sorcerer",
@@ -320,6 +337,20 @@ export const classes: ClassRule[] = [
     ],
     skillCount: 2,
     armor: [],
+    advancementTraining: [
+      {
+        level: 2,
+        expertise: 1,
+        expertiseSkills: [
+          "Arcana",
+          "History",
+          "Investigation",
+          "Medicine",
+          "Nature",
+          "Religion",
+        ],
+      },
+    ],
   },
 ];
 export const species: RulesCatalog["species"] = [
@@ -685,6 +716,9 @@ export const equipment: ItemRule[] = [
     cost: 0,
   })),
 ];
+export const fightingStyleFeats = feats
+  .filter((feat) => feat.category === "Fighting Style")
+  .map((feat) => feat.id);
 export const spells = srd.spells;
 export const pages = srd.pages;
 export function classFeatures(

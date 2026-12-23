@@ -57,7 +57,7 @@ This review covers the local `feature/character-product` implementation. It is n
 ## Remaining release work
 
 - Verify a real configured Gemini request. The user chose to keep Gemini disabled for now.
-- Complete SRD feature mechanics and fixtures: lineage choices, expertise, fighting styles, subclass-specific choices, bonus spells, spellbooks, and high-level class exceptions still need dedicated coverage.
+- Complete SRD feature mechanics and fixtures: lineage choices, subclass-specific choices, bonus spells, spellbooks, the Paladin and Ranger cantrip alternatives to a Fighting Style (Blessed Warrior and Druidic Warrior), and high-level class exceptions still need dedicated coverage. Expertise and Fighting Style feats are validated at every level that grants them.
 - Exercise the full browser account workflow against local email and MongoDB, including simultaneous tabs and expired challenges.
 - Validate production reverse-proxy trust configuration before deployment. The API currently trusts no forwarded client IP; shared proxy IP throttling can affect unrelated users. Do not broadly enable trust proxy on an exposed API.
 - Review operational secrets, TLS, database access, backup restoration, and dependency audits in the target release environment. No live hosting was performed.

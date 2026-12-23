@@ -192,9 +192,19 @@ test("records the SRD subclass when advancing to level 3", async ({ page }) => {
     .click();
 
   await page.getByRole("button", { name: "Level up", exact: true }).click();
+  const advance = page.getByRole("button", {
+    name: "Advance to level 2",
+    exact: true,
+  });
+  // Wizard Scholar grants Expertise in one listed skill at level 2.
+  await expect(page.getByText("Expertise", { exact: true })).toBeVisible();
+  await expect(advance).toBeDisabled();
   await page
-    .getByRole("button", { name: "Advance to level 2", exact: true })
-    .click();
+    .getByRole("dialog")
+    .locator(".training-choice input[type=checkbox]")
+    .first()
+    .check();
+  await advance.click();
   await expect(page.getByText("Wizard 2", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Level up", exact: true }).click();

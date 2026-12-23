@@ -1,6 +1,19 @@
 import { classes } from "../modules/rules/domain/catalog";
-import { zeroScores } from "../modules/rules/domain/engine";
-import type { CharacterChoices } from "../contracts";
+import {
+  advancementTrainingOptions,
+  zeroScores,
+} from "../modules/rules/domain/engine";
+import type { Character, CharacterChoices } from "../contracts";
+/** The first valid Expertise and Fighting Style picks for reaching `level`. */
+export function trainingFor(c: Character, level: number) {
+  const options = advancementTrainingOptions(c, level);
+  return {
+    expertise: options.expertise
+      ? options.expertiseSkills.slice(0, options.expertise)
+      : undefined,
+    fightingStyle: options.fightingStyles[0],
+  };
+}
 export function fixture(classId = "wizard"): CharacterChoices {
   const cls = classes.find((c) => c.id === classId)!;
   const selectedSkills = cls.skills

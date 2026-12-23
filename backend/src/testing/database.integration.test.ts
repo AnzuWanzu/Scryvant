@@ -338,6 +338,7 @@ describe("MongoDB and HTTP security integration", () => {
       feat: [4, 8].includes(i + 2) ? "ability-score-improvement" : "",
       boosts: { ...zeroScores(), strength: [4, 8].includes(i + 2) ? 2 : 0 },
       subclassId: i + 2 === 3 ? "evoker" : undefined,
+      expertise: i + 2 === 2 ? ["Arcana"] : undefined,
     }));
     const completed = await a
       .post(`/characters/${id}/complete`, {
