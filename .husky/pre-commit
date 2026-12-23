@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+
+if ! npx --no-install lint-staged; then
+	echo "❌ [Husky] lint-staged checks failed. Fix the reported issues and try again."
+	exit 1
+fi
