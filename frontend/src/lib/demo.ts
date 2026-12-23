@@ -62,6 +62,7 @@ export const demo: CharacterView = {
     feat: "",
     hp: 4,
     subclassId: level === 3 ? "evoker" : undefined,
+    expertise: level === 2 ? ["Arcana"] : undefined,
   })),
   state: {
     hp: 20,

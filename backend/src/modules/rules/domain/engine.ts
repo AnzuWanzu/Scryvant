@@ -16,6 +16,7 @@ import {
   species,
   spells,
   feats,
+  fightingStyleFeats,
   spellProgression,
 } from "./catalog";
 import { AppError } from "../../../platform/errors";
@@ -173,6 +174,89 @@ export function validateChoices(c: CharacterChoices) {
   if (!cls.fightingStyles && c.classOptions.fightingStyle !== undefined)
     fail("This class does not choose a Fighting Style at level 1.");
 }
+function trainedSkills(c: Character) {
+  const bg = backgrounds.find((v) => v.id === c.choices.backgroundId)!;
+  const speciesRule = species.find((v) => v.id === c.choices.speciesId)!;
+  const speciesSkill =
+    c.choices.speciesOptions?.skill ?? speciesRule.defaults.skill;
+  return [
+    ...new Set([
+      ...c.choices.skills,
+      ...bg.skills,
+      ...(speciesSkill ? [speciesSkill] : []),
+    ]),
+  ];
+}
+/** Every skill with Expertise, from level 1 and later advancements. */
+export function expertiseSkills(c: Character) {
+  return [
+    ...new Set([
+      ...(c.choices.classOptions?.expertise ?? []),
+      ...c.advancements.flatMap((a) => a.expertise ?? []),
+    ]),
+  ];
+}
+/** Every Fighting Style feat held, from level 1 and later advancements. */
+export function fightingStyles(c: Character) {
+  return [
+    c.choices.classOptions?.fightingStyle,
+    ...c.advancements.map((a) => a.fightingStyle),
+  ].filter((style): style is string => !!style);
+}
+/**
+ * The Expertise and Fighting Style choices a character makes on reaching
+ * `level`, limited to skills they are trained in and styles they lack.
+ */
+export function advancementTrainingOptions(c: Character, level: number) {
+  const cls = classes.find((v) => v.id === c.choices.classId)!;
+  const grant = cls.advancementTraining?.find((t) => t.level === level);
+  const held = expertiseSkills(c);
+  const eligibleSkills = trainedSkills(c).filter(
+    (skill) =>
+      !held.includes(skill) &&
+      (!grant?.expertiseSkills || grant.expertiseSkills.includes(skill)),
+  );
+  const styles = fightingStyles(c);
+  return {
+    expertise: Math.min(grant?.expertise ?? 0, eligibleSkills.length),
+    expertiseSkills: grant?.expertise ? eligibleSkills : [],
+    fightingStyles: grant?.fightingStyle
+      ? fightingStyleFeats.filter((style) => !styles.includes(style))
+      : [],
+  };
+}
+function validateAdvancementTraining(
+  c: Character,
+  a: Character["advancements"][number],
+) {
+  const cls = classes.find((v) => v.id === c.choices.classId)!;
+  const options = advancementTrainingOptions(c, a.level);
+  const expertise = a.expertise ?? [];
+  if (
+    expertise.length !== options.expertise ||
+    new Set(expertise).size !== expertise.length ||
+    expertise.some((skill) => !options.expertiseSkills.includes(skill))
+  )
+    fail(
+      options.expertise
+        ? `Choose ${options.expertise} trained ${options.expertise === 1 ? "skill" : "skills"} without Expertise.`
+        : "This level does not grant Expertise.",
+    );
+  if (!options.fightingStyles.length) {
+    if (a.fightingStyle !== undefined)
+      fail("This level does not grant a Fighting Style.");
+    return;
+  }
+  if (
+    cls.id === "fighter" &&
+    !c.advancements.some((v) => v.subclassId === cls.subclassId)
+  )
+    fail(
+      `Record the ${cls.subclass} subclass before choosing an Additional Fighting Style.`,
+    );
+  if (!options.fightingStyles.includes(a.fightingStyle ?? ""))
+    fail("Choose a Fighting Style feat you do not already have.");
+}
 export function derive(c: Character): Derived {
   const cls = classes.find((v) => v.id === c.choices.classId)!;
   const bg = backgrounds.find((v) => v.id === c.choices.backgroundId)!;
@@ -181,7 +265,8 @@ export function derive(c: Character): Derived {
     ...speciesRule.defaults,
     ...(c.choices.speciesOptions ?? {}),
   };
-  const classOptions = c.choices.classOptions ?? { expertise: [] };
+  const expertise = expertiseSkills(c);
+  const styles = fightingStyles(c);
   const originFeat = feats.find((feat) =>
     bg.feat.toLowerCase().startsWith(feat.name.toLowerCase()),
   );
@@ -232,7 +317,7 @@ export function derive(c: Character): Derived {
     Object.entries(skillAbilities).map(([s, a]) => [
       s,
       modifiers[a] +
-        (classOptions.expertise.includes(s)
+        (expertise.includes(s)
           ? proficiency * 2
           : [...c.choices.skills, ...bg.skills, speciesOptions.skill].includes(
                 s,
@@ -272,7 +357,7 @@ export function derive(c: Character): Derived {
   else if (cls.id === "sorcerer" && c.level >= 3)
     armorClass = 10 + modifiers.dexterity + modifiers.charisma;
   if (shield) armorClass += 2;
-  if (armor && classOptions.fightingStyle === "defense") armorClass += 1;
+  if (armor && styles.includes("defense")) armorClass += 1;
   const resources: Derived["resources"] = [];
   const add = (
     id: string,
@@ -384,7 +469,7 @@ export function derive(c: Character): Derived {
         bonus:
           m +
           (w.category === "simple" || martial ? proficiency : 0) +
-          (w.ranged && classOptions.fightingStyle === "archery" ? 2 : 0) -
+          (w.ranged && styles.includes("archery") ? 2 : 0) -
           penalty,
         damage: `${w.damage} ${m >= 0 ? "+" : "−"} ${Math.abs(m)}`,
       };
@@ -457,21 +542,15 @@ export function derive(c: Character): Derived {
             },
           ]
         : []),
-      ...(classOptions.fightingStyle
-        ? [
-            (() => {
-              const style = feats.find(
-                (feat) => feat.id === classOptions.fightingStyle,
-              )!;
-              return {
-                name: style.name,
-                level: 1,
-                page: style.page,
-                text: style.text,
-              };
-            })(),
-          ]
-        : []),
+      ...[
+        { level: 1, id: c.choices.classOptions?.fightingStyle },
+        ...c.advancements.map((a) => ({ level: a.level, id: a.fightingStyle })),
+      ].flatMap(({ level, id }) => {
+        const style = id && feats.find((feat) => feat.id === id);
+        return style
+          ? [{ name: style.name, level, page: style.page, text: style.text }]
+          : [];
+      }),
       ...classFeatures(
         cls.id,
         c.level,
@@ -816,6 +895,7 @@ export function applyCommand(
       } else if (total !== 0 || a.feat !== "") {
         fail("This level does not grant a feat or ability increase.");
       }
+      validateAdvancementTraining(c, a);
       c.level++;
       c.advancements.push(a);
       c.state.hp += derive(c).maxHp - d.maxHp;

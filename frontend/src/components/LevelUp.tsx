@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Modal } from "./Modal";
+import { TrainingChoice, type TrainingValue } from "./TrainingChoice";
+import { advancementTrainingOptions } from "../../../backend/src/modules/rules/domain/engine";
 import type {
   Ability,
   Catalog,
@@ -53,6 +55,11 @@ export function LevelUp({
     charisma: 0,
   });
   const selected = feats.find((f) => f.id === feat);
+  const trainingOptions = advancementTrainingOptions(c, next);
+  const [training, setTraining] = useState<TrainingValue>({});
+  const trainingReady =
+    (training.expertise ?? []).length === trainingOptions.expertise &&
+    (!trainingOptions.fightingStyles.length || !!training.fightingStyle);
   return (
     <Modal title={`Chapter ${next}. Your legend grows.`} onClose={onClose}>
       <label>
@@ -83,6 +90,12 @@ export function LevelUp({
           </p>
         </section>
       )}
+      <TrainingChoice
+        options={trainingOptions}
+        value={training}
+        onChange={setTraining}
+        feats={feats}
+      />
       {hasFeat && (
         <>
           <label>
@@ -138,6 +151,7 @@ export function LevelUp({
       )}
       <button
         className="button primary"
+        disabled={!trainingReady}
         onClick={() => {
           void onCommand({
             type: "level-up",
@@ -147,6 +161,12 @@ export function LevelUp({
               feat: hasFeat ? feat : "",
               hp,
               subclassId: next === 3 ? classRule.subclassId : undefined,
+              expertise: trainingOptions.expertise
+                ? training.expertise
+                : undefined,
+              fightingStyle: trainingOptions.fightingStyles.length
+                ? training.fightingStyle
+                : undefined,
             },
           });
           onClose();

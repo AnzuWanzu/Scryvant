@@ -1,4 +1,5 @@
 export type {
+  Character,
   CharacterView,
   Advancement,
   CharacterChoices,

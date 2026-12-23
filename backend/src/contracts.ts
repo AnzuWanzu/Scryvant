@@ -44,6 +44,14 @@ export type Advancement = {
   feat: string;
   hp: number;
   subclassId?: string | undefined;
+  expertise?: string[] | undefined;
+  fightingStyle?: string | undefined;
+};
+export type AdvancementTraining = {
+  level: number;
+  expertise?: number;
+  expertiseSkills?: string[];
+  fightingStyle?: boolean;
 };
 export type InventoryEntry = {
   id: string;
@@ -162,6 +170,7 @@ export type RulesCatalog = {
     armor: string[];
     fightingStyles?: string[];
     initialExpertise?: number;
+    advancementTraining?: AdvancementTraining[];
   }[];
   species: {
     id: string;

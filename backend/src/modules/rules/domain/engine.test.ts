@@ -1,14 +1,18 @@
 import { describe, test, expect } from "@jest/globals";
 import { randomUUID } from "crypto";
+import type { Character } from "../../../contracts";
 import {
+  advancementTrainingOptions,
   applyCommand,
   createSheet,
   derive,
+  expertiseSkills,
+  fightingStyles,
   slotMaximums,
   zeroScores,
 } from "./engine";
 import { classes, species, spells } from "./catalog";
-import { fixture } from "../../../testing/fixtures";
+import { fixture, trainingFor } from "../../../testing/fixtures";
 
 describe("SRD deterministic character operations", () => {
   for (const speciesRule of species)
@@ -62,6 +66,7 @@ describe("SRD deterministic character operations", () => {
                   : "",
               hp: cls.die / 2 + 1,
               subclassId: level + 1 === 3 ? cls.subclassId : undefined,
+              ...trainingFor(c, level + 1),
             },
           },
           () => 1,
@@ -232,6 +237,7 @@ describe("SRD deterministic character operations", () => {
           boosts: zeroScores(),
           feat: "",
           hp: 4,
+          ...trainingFor(wizard, 2),
         },
       },
       () => 1,
@@ -266,6 +272,7 @@ describe("SRD deterministic character operations", () => {
             feat: "",
             hp: 4,
             subclassId: level === 3 ? "evoker" : undefined,
+            ...trainingFor(wizard, level),
           },
         },
         () => 1,
@@ -292,6 +299,7 @@ describe("SRD deterministic character operations", () => {
             feat: "",
             hp: 4,
             subclassId: level === 3 ? "evoker" : undefined,
+            ...trainingFor(wizard, level),
           },
         },
         () => 1,
@@ -367,5 +375,153 @@ describe("SRD deterministic character operations", () => {
         (s) => s.classes.length > 0 && s.page >= 107 && s.page <= 175,
       ),
     ).toBe(true);
+  });
+});
+describe("Expertise and Fighting Styles gained after level 1", () => {
+  type Training = {
+    expertise?: string[] | undefined;
+    fightingStyle?: string | undefined;
+  };
+  const featLevels = (classId: string) => [
+    4,
+    8,
+    12,
+    16,
+    ...(classId === "fighter" ? [6, 14] : []),
+    ...(classId === "rogue" ? [10] : []),
+  ];
+  function advance(
+    c: Character,
+    training: Training = trainingFor(c, c.level + 1),
+  ) {
+    const level = c.level + 1;
+    const cls = classes.find((v) => v.id === c.choices.classId)!;
+    const asi = featLevels(cls.id).includes(level);
+    return applyCommand(
+      c,
+      {
+        type: "level-up",
+        advancement: {
+          level,
+          boosts: { ...zeroScores(), constitution: asi ? 2 : 0 },
+          feat: asi ? "ability-score-improvement" : "",
+          hp: cls.die / 2 + 1,
+          subclassId: level === 3 ? cls.subclassId : undefined,
+          ...training,
+        },
+      },
+      () => 1,
+    );
+  }
+  function reach(classId: string, level: number) {
+    let c = createSheet("c", "u", fixture(classId), "now");
+    while (c.level < level) c = advance(c);
+    return c;
+  }
+
+  test("Bard Expertise at levels 2 and 9 doubles proficiency for new skills", () => {
+    let bard = reach("bard", 1);
+    expect(advancementTrainingOptions(bard, 2).expertise).toBe(2);
+    expect(() => advance(bard, {})).toThrow("Choose 2 trained skills");
+    expect(() => advance(bard, { expertise: ["Arcana", "Arcana"] })).toThrow(
+      "Expertise",
+    );
+    bard = advance(bard, { expertise: ["Arcana", "History"] });
+    const derived = derive(bard);
+    expect(derived.skills.Arcana).toBe(
+      derived.modifiers.intelligence + derived.proficiency * 2,
+    );
+    while (bard.level < 8) bard = advance(bard);
+    expect(() =>
+      advance(bard, { expertise: ["Arcana", "Perception"] }),
+    ).toThrow("without Expertise");
+    bard = advance(bard, {
+      expertise: ["Perception", bard.choices.skills[0]!],
+    });
+    expect(expertiseSkills(bard)).toHaveLength(4);
+  });
+
+  test("Rogue gains two more Expertise skills at level 6", () => {
+    const rogue = reach("rogue", 5);
+    expect(advancementTrainingOptions(rogue, 6)).toMatchObject({
+      expertise: 2,
+      fightingStyles: [],
+    });
+    expect(advancementTrainingOptions(rogue, 6).expertiseSkills).not.toContain(
+      "Acrobatics",
+    );
+    expect(expertiseSkills(advance(rogue))).toHaveLength(4);
+  });
+
+  test("Wizard Scholar limits Expertise to its listed proficient skills", () => {
+    const wizard = reach("wizard", 1);
+    expect(advancementTrainingOptions(wizard, 2).expertiseSkills).toEqual([
+      "Investigation",
+      "Arcana",
+      "History",
+    ]);
+    expect(() => advance(wizard, { expertise: ["Perception"] })).toThrow(
+      "Choose 1 trained skill",
+    );
+    const scholar = advance(wizard, { expertise: ["History"] });
+    expect(derive(scholar).skills.History).toBe(
+      derive(scholar).modifiers.intelligence + 4,
+    );
+  });
+
+  test("Paladin and Ranger choose a Fighting Style feat at level 2", () => {
+    const paladin = reach("paladin", 1);
+    expect(() => advance(paladin, {})).toThrow("Fighting Style");
+    expect(() => advance(paladin, { fightingStyle: "alert" })).toThrow(
+      "Fighting Style",
+    );
+    const defender = advance(paladin, { fightingStyle: "defense" });
+    defender.state.inventory = [{ id: "leather", quantity: 1, equipped: true }];
+    expect(derive(defender).armorClass).toBe(
+      12 + derive(defender).modifiers.dexterity,
+    );
+    expect(derive(defender).features).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "Defense", level: 2 }),
+      ]),
+    );
+
+    const ranger = reach("ranger", 1);
+    expect(advancementTrainingOptions(ranger, 2)).toMatchObject({
+      expertise: 1,
+      fightingStyles: expect.arrayContaining(["archery"]),
+    });
+    expect(() => advance(ranger, { fightingStyle: "archery" })).toThrow(
+      "Expertise",
+    );
+  });
+
+  test("Champion's Additional Fighting Style must differ from the first", () => {
+    const fighter = reach("fighter", 6);
+    const first = fighter.choices.classOptions.fightingStyle!;
+    expect(advancementTrainingOptions(fighter, 7).fightingStyles).not.toContain(
+      first,
+    );
+    expect(() => advance(fighter, { fightingStyle: first })).toThrow(
+      "do not already have",
+    );
+    const champion = advance(fighter, { fightingStyle: "defense" });
+    expect(fightingStyles(champion)).toEqual([first, "defense"]);
+
+    const withoutSubclass = structuredClone(fighter);
+    withoutSubclass.advancements[1]!.subclassId = undefined;
+    expect(() =>
+      advance(withoutSubclass, { fightingStyle: "defense" }),
+    ).toThrow("Champion subclass");
+  });
+
+  test("levels without these features reject Expertise and Fighting Styles", () => {
+    const cleric = reach("cleric", 1);
+    expect(() => advance(cleric, { expertise: ["History"] })).toThrow(
+      "does not grant Expertise",
+    );
+    expect(() => advance(cleric, { fightingStyle: "defense" })).toThrow(
+      "does not grant a Fighting Style",
+    );
   });
 });

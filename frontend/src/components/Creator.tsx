@@ -779,6 +779,7 @@ export function Creator({
                 legacy={legacy}
                 catalog={catalog}
                 classId={value.classId}
+                choices={value}
                 advancements={advancements}
                 onChange={setAdvancements}
                 acknowledged={acknowledged}

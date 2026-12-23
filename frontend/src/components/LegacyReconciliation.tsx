@@ -1,8 +1,17 @@
-import type { Advancement, Catalog, LegacyCharacter } from "../lib/types";
+import type {
+  Advancement,
+  Catalog,
+  Character,
+  CharacterChoices,
+  LegacyCharacter,
+} from "../lib/types";
+import { TrainingChoice } from "./TrainingChoice";
+import { advancementTrainingOptions } from "../../../backend/src/modules/rules/domain/engine";
 export function LegacyReconciliation({
   legacy,
   catalog,
   classId,
+  choices,
   advancements,
   onChange,
   acknowledged,
@@ -11,6 +20,7 @@ export function LegacyReconciliation({
   legacy: LegacyCharacter;
   catalog: Catalog;
   classId: string;
+  choices: CharacterChoices;
   advancements: Advancement[];
   onChange: (next: Advancement[]) => void;
   acknowledged: boolean;
@@ -41,10 +51,23 @@ export function LegacyReconciliation({
           ...(classId === "fighter" ? [6, 14] : []),
           ...(classId === "rogue" ? [10] : []),
         ].includes(a.level);
+        // Options depend on the level 1 choices and the earlier levels' picks.
+        const trainingOptions = advancementTrainingOptions(
+          {
+            choices: { ...choices, classId },
+            advancements: advancements.slice(0, index),
+          } as Character,
+          a.level,
+        );
+        const training =
+          trainingOptions.expertise > 0 ||
+          trainingOptions.fightingStyles.length > 0;
         return (
           <details className="feature-entry" key={a.level}>
             <summary>
-              Level {a.level} · review Hit Points{featLevel ? " and feat" : ""}
+              Level {a.level} · review Hit Points
+              {featLevel ? ", feat" : ""}
+              {training ? ", training" : ""}
             </summary>
             <label>
               Hit Point roll or fixed value
@@ -73,6 +96,12 @@ export function LegacyReconciliation({
                 </select>
               </label>
             )}
+            <TrainingChoice
+              options={trainingOptions}
+              value={a}
+              onChange={(next) => update(index, next)}
+              feats={catalog.feats}
+            />
             {featLevel && (
               <>
                 <label>
