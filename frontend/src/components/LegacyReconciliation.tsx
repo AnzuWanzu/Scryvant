@@ -101,6 +101,7 @@ export function LegacyReconciliation({
               value={a}
               onChange={(next) => update(index, next)}
               feats={catalog.feats}
+              spells={catalog.spells}
             />
             {featLevel && (
               <>

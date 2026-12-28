@@ -46,12 +46,21 @@ export type Advancement = {
   subclassId?: string | undefined;
   expertise?: string[] | undefined;
   fightingStyle?: string | undefined;
+  cantrips?: string[] | undefined;
+};
+/** A class option taken instead of a Fighting Style feat, granting cantrips. */
+export type StyleAlternative = {
+  id: string;
+  name: string;
+  spellList: string;
+  cantrips: number;
 };
 export type AdvancementTraining = {
   level: number;
   expertise?: number;
   expertiseSkills?: string[];
   fightingStyle?: boolean;
+  styleAlternative?: StyleAlternative;
 };
 export type InventoryEntry = {
   id: string;
@@ -108,6 +117,8 @@ export type Derived = {
     rest: "short" | "long" | "rage";
   }[];
   features: { name: string; level: number; page: number; text: string }[];
+  /** Cantrips granted outside the class list, such as by Blessed Warrior. */
+  bonusSpells: { id: string; source: string }[];
   attacks: { name: string; bonus: number; damage: string }[];
 };
 export type CharacterCommand =

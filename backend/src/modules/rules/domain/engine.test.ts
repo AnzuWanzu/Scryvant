@@ -381,6 +381,7 @@ describe("Expertise and Fighting Styles gained after level 1", () => {
   type Training = {
     expertise?: string[] | undefined;
     fightingStyle?: string | undefined;
+    cantrips?: string[] | undefined;
   };
   const featLevels = (classId: string) => [
     4,
@@ -513,6 +514,80 @@ describe("Expertise and Fighting Styles gained after level 1", () => {
     expect(() =>
       advance(withoutSubclass, { fightingStyle: "defense" }),
     ).toThrow("Champion subclass");
+  });
+
+  test("Paladin Blessed Warrior teaches two Cleric cantrips instead of a feat", () => {
+    const paladin = reach("paladin", 1);
+    const options = advancementTrainingOptions(paladin, 2);
+    expect(options.styleAlternative).toMatchObject({
+      id: "blessed-warrior",
+      cantrips: 2,
+    });
+    const cleric = spells
+      .filter((spell) => spell.level === 0 && spell.classes.includes("cleric"))
+      .map((spell) => spell.id);
+    const notCleric = spells.find(
+      (spell) => spell.level === 0 && !spell.classes.includes("cleric"),
+    )!.id;
+    expect(options.styleAlternative!.cantripOptions).toEqual(cleric);
+    expect(() =>
+      advance(paladin, {
+        fightingStyle: "blessed-warrior",
+        cantrips: [cleric[0]!],
+      }),
+    ).toThrow("2 different Cleric cantrips");
+    expect(() =>
+      advance(paladin, {
+        fightingStyle: "blessed-warrior",
+        cantrips: [cleric[0]!, notCleric],
+      }),
+    ).toThrow("Cleric cantrips");
+    expect(() =>
+      advance(paladin, { fightingStyle: "defense", cantrips: [cleric[0]!] }),
+    ).toThrow("grants cantrips");
+
+    const blessed = advance(paladin, {
+      fightingStyle: "blessed-warrior",
+      cantrips: [cleric[0]!, cleric[1]!],
+    });
+    const derived = derive(blessed);
+    expect(derived.bonusSpells).toEqual([
+      { id: cleric[0], source: "Blessed Warrior" },
+      { id: cleric[1], source: "Blessed Warrior" },
+    ]);
+    expect(derived.features).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "Blessed Warrior",
+          level: 2,
+          text: expect.stringContaining("two Cleric cantrips"),
+        }),
+      ]),
+    );
+    expect(derived.features.map((feature) => feature.name)).not.toContain(
+      "Defense",
+    );
+    const cast = applyCommand(
+      blessed,
+      { type: "cast", spellId: cleric[0]!, slot: 0 },
+      () => 1,
+    );
+    expect(cast.state.slotsUsed.every((used) => used === 0)).toBe(true);
+  });
+
+  test("Ranger Druidic Warrior teaches Druid cantrips alongside Expertise", () => {
+    const ranger = reach("ranger", 1);
+    const options = advancementTrainingOptions(ranger, 2);
+    const druid = options.styleAlternative!.cantripOptions;
+    expect(options.styleAlternative?.name).toBe("Druidic Warrior");
+    const druidic = advance(ranger, {
+      expertise: options.expertiseSkills.slice(0, 1),
+      fightingStyle: "druidic-warrior",
+      cantrips: druid.slice(0, 2),
+    });
+    expect(derive(druidic).bonusSpells.map((spell) => spell.id)).toEqual(
+      druid.slice(0, 2),
+    );
   });
 
   test("levels without these features reject Expertise and Fighting Styles", () => {
