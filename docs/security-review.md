@@ -54,6 +54,20 @@ This review covers the local `feature/character-product` implementation. It is n
 - **Remediation:** Dry run by default, retain original fields, and require explicit reconciliation of every existing level.
 - **Regression coverage:** Repeat migration modifies zero records; an eight-level record cannot complete with zero advancements; its ID, level, and archive are retained.
 
+## Follow-up review — 28 December 2026
+
+### SRY-009 — an earlier unverified signup could capture an email (High)
+
+- **Evidence:** `register()` returned early for any existing email, and `verify()` signed in whoever held the code. An attacker who signed up first with a victim's email kept their own password; the victim's code then opened the attacker's account.
+- **Remediation:** Signing up again for an unverified email replaces its username and password, ends its sessions, and sends a fresh code (`backend/src/modules/identity/application/service.ts`, `replacePending` in `backend/src/platform/mongo.ts`). Verification now also requires the account password, so a code alone never signs anyone in.
+- **Regression coverage:** The integration suite replays the takeover: the attacker's code and password are rejected and the owner signs in with their own password.
+
+### SRY-010 — one client could lock an account out of login (Low)
+
+- **Evidence:** Ten failed logins from anyone exhausted a per-email limit for 15 minutes.
+- **Remediation:** Login limits are now 10 attempts per email and client address, plus 100 per email across all clients.
+- **Regression coverage:** After one client is limited, another client still signs in. Verification and reset codes keep their per-email limits, which can still delay a victim; consider per-client keys there too.
+
 ## Remaining release work
 
 - Verify a real configured Gemini request. The user chose to keep Gemini disabled for now.

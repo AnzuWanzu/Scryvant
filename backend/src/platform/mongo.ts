@@ -69,6 +69,22 @@ export async function mongoAdapters(uri: string) {
         throw e;
       }
     },
+    async replacePending(id, username, password) {
+      try {
+        const result = await users.updateOne(
+          { _id: id, isVerified: false },
+          { $set: { username, password }, $inc: { authVersion: 1 } },
+        );
+        if (result.modifiedCount !== 1) return false;
+      } catch (e) {
+        if (e instanceof mongoose.mongo.MongoServerError && e.code === 11000)
+          return false;
+        throw e;
+      }
+      await sessions.deleteMany({ userId: id });
+      await challenges.deleteOne({ _id: `${id}:verify` });
+      return true;
+    },
     async challenge(userId, kind, hash, expiresAt) {
       await challenges.updateOne(
         { _id: `${userId}:${kind}` },
