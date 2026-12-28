@@ -116,14 +116,17 @@ export function createApp(d: {
   });
   auth.post("/login", async (req, res) => {
     const v = credentials.parse(req.body);
-    const result = await d.identity.login(v.email, v.password);
+    const result = await d.identity.login(v.email, v.password, req.ip ?? "");
     await d.identity.logout(req.cookies[authCookie]);
     res.cookie(authCookie, result.token, { ...cookie, maxAge: 5 * 86400000 });
     res.json({ user: result.user });
   });
   auth.post("/verify", async (req, res) => {
-    const v = z.object({ email, code }).strict().parse(req.body);
-    const result = await d.identity.verify(v.email, v.code);
+    const v = z
+      .object({ email, code, password: z.string().min(1).max(72) })
+      .strict()
+      .parse(req.body);
+    const result = await d.identity.verify(v.email, v.code, v.password);
     res.cookie(authCookie, result.token, { ...cookie, maxAge: 5 * 86400000 });
     res.json({ user: result.user });
   });

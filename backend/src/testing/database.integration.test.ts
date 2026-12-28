@@ -164,9 +164,11 @@ async function actor() {
     csrf,
     email,
     async verify() {
-      return post("/auth/verify", { email, code: emails.get(email) }).expect(
-        200,
-      );
+      return post("/auth/verify", {
+        email,
+        code: emails.get(email),
+        password,
+      }).expect(200);
     },
   };
 }
@@ -257,11 +259,62 @@ describe("MongoDB and HTTP security integration", () => {
     await a.post("/auth/resend", { email: a.email }).expect(429);
     for (let i = 0; i < 5; i++)
       await a
-        .post("/auth/verify", { email: a.email, code: "000000" })
+        .post("/auth/verify", { email: a.email, code: "000000", password })
         .expect(400);
     await a
-      .post("/auth/verify", { email: a.email, code: "123456" })
+      .post("/auth/verify", { email: a.email, code: "123456", password })
       .expect(429);
+  });
+  test("an earlier unverified signup cannot capture the email's owner (SRY-009)", async () => {
+    const attacker = await actor();
+    const victim = request.agent(app);
+    const csrf = (await victim.get("/api/v1/session")).body.csrf as string;
+    const post = (path: string, body: object) =>
+      victim
+        .post(`/api/v1${path}`)
+        .set("Origin", origin)
+        .set("X-CSRF-Token", csrf)
+        .send(body);
+    const attackerCode = emails.get(attacker.email);
+    emails.delete(attacker.email);
+    const victimPassword = "the real owner's own password";
+    await post("/auth/signup", {
+      email: attacker.email,
+      username: randomUUID(),
+      password: victimPassword,
+    }).expect(202);
+    expect(emails.get(attacker.email)).toBeDefined();
+    // The code reaches the owner's inbox, but it only opens with their password.
+    await post("/auth/verify", {
+      email: attacker.email,
+      code: attackerCode,
+      password,
+    }).expect(400);
+    await post("/auth/verify", {
+      email: attacker.email,
+      code: emails.get(attacker.email),
+      password: victimPassword,
+    }).expect(200);
+    await attacker
+      .post("/auth/login", { email: attacker.email, password })
+      .expect(401);
+    await post("/auth/login", {
+      email: attacker.email,
+      password: victimPassword,
+    }).expect(200);
+  });
+  test("failed logins from one client do not lock out another", async () => {
+    const a = await actor();
+    await a.verify();
+    for (let i = 0; i < 10; i++)
+      await a
+        .post("/auth/login", { email: a.email, password: "wrong password" })
+        .expect(401);
+    await a.post("/auth/login", { email: a.email, password }).expect(429);
+    // The HTTP layer passes the client address; another client still signs in.
+    await expect(
+      identity.login(a.email, password, "198.51.100.7"),
+    ).resolves.toMatchObject({ user: { email: a.email } });
   });
   test("account removal makes existing sessions unusable", async () => {
     const a = await actor();

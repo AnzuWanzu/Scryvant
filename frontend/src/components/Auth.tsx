@@ -35,7 +35,7 @@ export function Auth({
         const r = await api<{ user: UserView }>(
           `/auth/${mode}`,
           "POST",
-          mode === "login" ? { email, password } : { email, code },
+          mode === "login" ? { email, password } : { email, code, password },
         );
         onLogin(r.user);
         onClose();
@@ -88,21 +88,28 @@ export function Auth({
             autoComplete="email"
           />
         </label>
-        {["login", "signup", "reset"].includes(mode) && (
+        {["login", "signup", "verify", "reset"].includes(mode) && (
           <label>
             <KeyRound size={14} /> Password
             <input
               type="password"
-              minLength={mode === "login" ? 1 : 12}
+              minLength={["login", "verify"].includes(mode) ? 1 : 12}
               maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete={
-                mode === "login" ? "current-password" : "new-password"
+                ["login", "verify"].includes(mode)
+                  ? "current-password"
+                  : "new-password"
               }
             />
-            {mode !== "login" && <small>At least 12 characters.</small>}
+            {mode === "verify" && (
+              <small>The password you chose when signing up.</small>
+            )}
+            {["signup", "reset"].includes(mode) && (
+              <small>At least 12 characters.</small>
+            )}
           </label>
         )}
         {["verify", "reset"].includes(mode) && (
