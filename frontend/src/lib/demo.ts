@@ -174,5 +174,6 @@ export const demo: CharacterView = {
       },
     ],
     attacks: [{ name: "Quarterstaff", bonus: 1, damage: "1d6 − 1" }],
+    bonusSpells: [],
   },
 };

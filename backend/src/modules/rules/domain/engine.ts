@@ -10,6 +10,7 @@ import {
   backgrounds,
   classes,
   classFeatures,
+  classOptionText,
   conditions,
   equipment,
   skillAbilities,
@@ -217,13 +218,44 @@ export function advancementTrainingOptions(c: Character, level: number) {
       (!grant?.expertiseSkills || grant.expertiseSkills.includes(skill)),
   );
   const styles = fightingStyles(c);
+  const alternative =
+    grant?.styleAlternative && !styles.includes(grant.styleAlternative.id)
+      ? {
+          ...grant.styleAlternative,
+          cantripOptions: spells
+            .filter(
+              (spell) =>
+                spell.level === 0 &&
+                spell.classes.includes(grant.styleAlternative!.spellList),
+            )
+            .map((spell) => spell.id),
+        }
+      : null;
   return {
     expertise: Math.min(grant?.expertise ?? 0, eligibleSkills.length),
     expertiseSkills: grant?.expertise ? eligibleSkills : [],
     fightingStyles: grant?.fightingStyle
       ? fightingStyleFeats.filter((style) => !styles.includes(style))
       : [],
+    /** Taken in place of a Fighting Style feat, such as Blessed Warrior. */
+    styleAlternative: grant?.fightingStyle ? alternative : null,
   };
+}
+/** Cantrips learned through options such as Blessed Warrior. */
+function bonusCantrips(c: Character) {
+  const cls = classes.find((v) => v.id === c.choices.classId)!;
+  return c.advancements.flatMap((a) => {
+    const alternative = cls.advancementTraining?.find(
+      (t) => t.level === a.level,
+    )?.styleAlternative;
+    return alternative && a.fightingStyle === alternative.id
+      ? (a.cantrips ?? []).map((id) => ({
+          id,
+          source: alternative.name,
+          level: a.level,
+        }))
+      : [];
+  });
 }
 function validateAdvancementTraining(
   c: Character,
@@ -242,6 +274,21 @@ function validateAdvancementTraining(
         ? `Choose ${options.expertise} trained ${options.expertise === 1 ? "skill" : "skills"} without Expertise.`
         : "This level does not grant Expertise.",
     );
+  const alternative = options.styleAlternative;
+  const cantrips = a.cantrips ?? [];
+  if (alternative && a.fightingStyle === alternative.id) {
+    if (
+      cantrips.length !== alternative.cantrips ||
+      new Set(cantrips).size !== cantrips.length ||
+      cantrips.some((id) => !alternative.cantripOptions.includes(id))
+    )
+      fail(
+        `${alternative.name} teaches ${alternative.cantrips} different ${alternative.spellList[0]!.toUpperCase()}${alternative.spellList.slice(1)} cantrips.`,
+      );
+    return;
+  }
+  if (cantrips.length)
+    fail("Only an option such as Blessed Warrior grants cantrips here.");
   if (!options.fightingStyles.length) {
     if (a.fightingStyle !== undefined)
       fail("This level does not grant a Fighting Style.");
@@ -551,6 +598,16 @@ export function derive(c: Character): Derived {
           ? [{ name: style.name, level, page: style.page, text: style.text }]
           : [];
       }),
+      ...bonusCantrips(c)
+        .filter(
+          (entry, index, all) =>
+            all.findIndex((other) => other.source === entry.source) === index,
+        )
+        .map((entry) => ({
+          name: entry.source,
+          level: entry.level,
+          ...classOptionText(entry.source),
+        })),
       ...classFeatures(
         cls.id,
         c.level,
@@ -566,6 +623,7 @@ export function derive(c: Character): Derived {
         }),
     ],
     attacks,
+    bonusSpells: bonusCantrips(c).map(({ id, source }) => ({ id, source })),
   };
 }
 function validateSpells(c: Character) {
@@ -714,7 +772,13 @@ export function applyCommand(
     }
     case "cast": {
       const s = spells.find((s) => s.id === command.spellId);
-      if (!s || !c.choices.spells.includes(s.id))
+      if (
+        !s ||
+        !(
+          c.choices.spells.includes(s.id) ||
+          d.bonusSpells.some((bonus) => bonus.id === s.id)
+        )
+      )
         fail("Select a spell on your sheet.");
       if (s!.level === 0) {
         if (command.slot !== 0) fail("Cantrips do not use spell slots.");

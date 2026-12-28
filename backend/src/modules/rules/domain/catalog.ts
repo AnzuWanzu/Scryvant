@@ -213,7 +213,18 @@ export const classes: ClassRule[] = [
     ],
     skillCount: 2,
     armor: ["light", "medium", "heavy", "shield"],
-    advancementTraining: [{ level: 2, fightingStyle: true }],
+    advancementTraining: [
+      {
+        level: 2,
+        fightingStyle: true,
+        styleAlternative: {
+          id: "blessed-warrior",
+          name: "Blessed Warrior",
+          spellList: "cleric",
+          cantrips: 2,
+        },
+      },
+    ],
   },
   {
     id: "ranger",
@@ -239,7 +250,17 @@ export const classes: ClassRule[] = [
     skillCount: 3,
     armor: ["light", "medium", "shield"],
     advancementTraining: [
-      { level: 2, expertise: 1, fightingStyle: true },
+      {
+        level: 2,
+        expertise: 1,
+        fightingStyle: true,
+        styleAlternative: {
+          id: "druidic-warrior",
+          name: "Druidic Warrior",
+          spellList: "druid",
+          cantrips: 2,
+        },
+      },
       { level: 9, expertise: 2 },
     ],
   },
@@ -721,6 +742,22 @@ export const fightingStyleFeats = feats
   .map((feat) => feat.id);
 export const spells = srd.spells;
 export const pages = srd.pages;
+/** The SRD text of a class option such as Blessed Warrior, with its page. */
+export function classOptionText(name: string) {
+  for (const p of pages) {
+    const start = p.text.indexOf(`${name}. `);
+    if (start < 0) continue;
+    const end = p.text.indexOf("\nLevel ", start);
+    return {
+      page: p.page,
+      text: p.text
+        .slice(start + name.length + 2, end < 0 ? undefined : end)
+        .replace(/-\n/g, "")
+        .replace(/\n/g, " "),
+    };
+  }
+  return { page: 0, text: "" };
+}
 export function classFeatures(
   id: string,
   level: number,

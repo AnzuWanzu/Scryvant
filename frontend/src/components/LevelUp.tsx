@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Modal } from "./Modal";
-import { TrainingChoice, type TrainingValue } from "./TrainingChoice";
+import { TrainingChoice } from "./TrainingChoice";
+import { trainingComplete, type TrainingValue } from "../lib/training";
 import { advancementTrainingOptions } from "../../../backend/src/modules/rules/domain/engine";
 import type {
   Ability,
@@ -24,12 +25,14 @@ export function LevelUp({
   onCommand,
   classRule,
   feats,
+  spells,
 }: {
   character: CharacterView;
   onClose: () => void;
   onCommand: (c: CharacterCommand) => Promise<void>;
   classRule: Catalog["classes"][number];
   feats: Catalog["feats"];
+  spells: Catalog["spells"];
 }) {
   const next = c.level + 1;
   const die = classRule.die;
@@ -57,9 +60,7 @@ export function LevelUp({
   const selected = feats.find((f) => f.id === feat);
   const trainingOptions = advancementTrainingOptions(c, next);
   const [training, setTraining] = useState<TrainingValue>({});
-  const trainingReady =
-    (training.expertise ?? []).length === trainingOptions.expertise &&
-    (!trainingOptions.fightingStyles.length || !!training.fightingStyle);
+  const trainingReady = trainingComplete(trainingOptions, training);
   return (
     <Modal title={`Chapter ${next}. Your legend grows.`} onClose={onClose}>
       <label>
@@ -95,6 +96,7 @@ export function LevelUp({
         value={training}
         onChange={setTraining}
         feats={feats}
+        spells={spells}
       />
       {hasFeat && (
         <>
@@ -167,6 +169,10 @@ export function LevelUp({
               fightingStyle: trainingOptions.fightingStyles.length
                 ? training.fightingStyle
                 : undefined,
+              cantrips:
+                training.fightingStyle === trainingOptions.styleAlternative?.id
+                  ? training.cantrips
+                  : undefined,
             },
           });
           onClose();

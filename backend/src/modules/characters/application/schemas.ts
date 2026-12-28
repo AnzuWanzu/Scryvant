@@ -65,6 +65,7 @@ export const advancementSchema = z
     subclassId: z.string().max(80).optional(),
     expertise: z.array(z.string().max(30)).max(2).optional(),
     fightingStyle: z.string().max(40).optional(),
+    cantrips: z.array(z.string().max(80)).max(2).optional(),
   })
   .strict();
 export const commandSchema = z.discriminatedUnion("type", [

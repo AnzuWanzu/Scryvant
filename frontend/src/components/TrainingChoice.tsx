@@ -1,11 +1,5 @@
 import type { Catalog } from "../lib/types";
-import { advancementTrainingOptions } from "../../../backend/src/modules/rules/domain/engine";
-
-export type TrainingOptions = ReturnType<typeof advancementTrainingOptions>;
-export type TrainingValue = {
-  expertise?: string[] | undefined;
-  fightingStyle?: string | undefined;
-};
+import type { TrainingOptions, TrainingValue } from "../lib/training";
 
 /** Expertise and Fighting Style picks granted when reaching a level. */
 export function TrainingChoice({
@@ -13,13 +7,19 @@ export function TrainingChoice({
   value,
   onChange,
   feats,
+  spells,
 }: {
   options: TrainingOptions;
   value: TrainingValue;
   onChange: (next: TrainingValue) => void;
   feats: Catalog["feats"];
+  spells: Catalog["spells"];
 }) {
   const expertise = value.expertise ?? [];
+  const cantrips = value.cantrips ?? [];
+  const alternative = options.styleAlternative;
+  const usingAlternative =
+    !!alternative && value.fightingStyle === alternative.id;
   const style = feats.find((feat) => feat.id === value.fightingStyle);
   return (
     <>
@@ -34,6 +34,7 @@ export function TrainingChoice({
                 onChange({
                   ...value,
                   fightingStyle: e.target.value || undefined,
+                  cantrips: undefined,
                 })
               }
             >
@@ -43,9 +44,47 @@ export function TrainingChoice({
                   {feats.find((feat) => feat.id === id)?.name ?? id}
                 </option>
               ))}
+              {alternative && (
+                <option value={alternative.id}>
+                  {alternative.name} (instead of a feat)
+                </option>
+              )}
             </select>
           </label>
           {style && <small>{style.text}</small>}
+          {usingAlternative && (
+            <>
+              <p className="muted">
+                Learn {alternative.cantrips}{" "}
+                {alternative.spellList[0]!.toUpperCase() +
+                  alternative.spellList.slice(1)}{" "}
+                cantrips. They count as your class spells.
+              </p>
+              <div className="choice-grid">
+                {alternative.cantripOptions.map((id) => (
+                  <label className="check-choice" key={id}>
+                    <input
+                      type="checkbox"
+                      checked={cantrips.includes(id)}
+                      disabled={
+                        !cantrips.includes(id) &&
+                        cantrips.length >= alternative.cantrips
+                      }
+                      onChange={(e) =>
+                        onChange({
+                          ...value,
+                          cantrips: e.target.checked
+                            ? [...cantrips, id]
+                            : cantrips.filter((entry) => entry !== id),
+                        })
+                      }
+                    />
+                    {spells.find((spell) => spell.id === id)?.name ?? id}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
       {options.expertise > 0 && (

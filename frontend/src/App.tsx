@@ -276,8 +276,15 @@ function App() {
       setSaving(false);
     }
   }
+  const bonusSpells = c.derived.bonusSpells ?? [];
   const knownSpells =
-    catalog?.spells.filter((s) => c.choices.spells.includes(s.id)) ?? [];
+    catalog?.spells.filter(
+      (s) =>
+        c.choices.spells.includes(s.id) ||
+        bonusSpells.some((bonus) => bonus.id === s.id),
+    ) ?? [];
+  const spellSource = (id: string) =>
+    bonusSpells.find((bonus) => bonus.id === id)?.source;
   const classRule = catalog?.classes.find(
     (entry) => entry.id === c.choices.classId,
   );
@@ -864,6 +871,9 @@ function App() {
                             <strong>{s.name}</strong>
                             <small>
                               {s.level ? `Level ${s.level}` : "Cantrip"}
+                              {spellSource(s.id)
+                                ? ` · ${spellSource(s.id)}`
+                                : ""}
                               {s.concentration ? " · Concentration" : ""}
                               {s.ritual ? " · Ritual" : ""}
                             </small>
@@ -1452,6 +1462,7 @@ function App() {
       {levelUp && classRule && (
         <LevelUp
           feats={catalog?.feats ?? []}
+          spells={catalog?.spells ?? []}
           character={c}
           onClose={() => setLevelUp(false)}
           onCommand={command}

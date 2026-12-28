@@ -215,6 +215,45 @@ test("records the SRD subclass when advancing to level 3", async ({ page }) => {
   await expect(page.locator(".meta-badge")).toHaveText("Evoker");
 });
 
+test("a Paladin can take Blessed Warrior cantrips instead of a feat", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Create your character", exact: true })
+    .click();
+  const creator = page.getByRole("dialog");
+  await creator.getByLabel("Character name").fill("Seren Vale");
+  await creator
+    .locator(".form-grid > label")
+    .filter({ hasText: "Class" })
+    .locator("select")
+    .selectOption("paladin");
+  await creator.getByRole("button", { name: "Continue", exact: true }).click();
+  await creator.getByRole("button", { name: "Continue", exact: true }).click();
+  await creator.getByRole("button", { name: "Continue", exact: true }).click();
+  await creator
+    .getByRole("button", { name: "Create character", exact: true })
+    .click();
+
+  await page.getByRole("button", { name: "Level up", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const advance = dialog.getByRole("button", {
+    name: "Advance to level 2",
+    exact: true,
+  });
+  await dialog.getByLabel("Fighting Style").selectOption("blessed-warrior");
+  await expect(advance).toBeDisabled();
+  const cantrips = dialog.locator(".training-choice .choice-grid input");
+  await cantrips.nth(0).check();
+  await cantrips.nth(1).check();
+  await expect(cantrips.nth(2)).toBeDisabled();
+  await advance.click();
+
+  await expect(page.getByText("Paladin 2", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await expect(page.getByText(/Cantrip · Blessed Warrior/)).toHaveCount(2);
+});
+
 test("existing level 3 characters confirm a missing subclass", async ({
   page,
 }) => {
